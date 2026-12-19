@@ -43,6 +43,7 @@ class _OneCoreHomeScreenState extends State<OneCoreHomeScreen> {
   LoaderStage _stage = LoaderStage.login;
   double _progress = 0.0;
   String _errorMsg = '';
+  String _statusText = 'Downloading online core resources...';
   StreamSubscription? _sub;
 
   static const _ink = Color(0xFF23252C);
@@ -64,6 +65,8 @@ class _OneCoreHomeScreenState extends State<OneCoreHomeScreen> {
         else if (s == 'downloading') {
           _stage = LoaderStage.downloading;
           _progress = p.clamp(0.0, 100.0);
+          final msg = event['message']?.toString() ?? '';
+          _statusText = msg.isNotEmpty ? msg : 'Downloading online core resources...';
         } else if (s == 'error') {
           _stage = LoaderStage.error;
           _errorMsg = event['message']?.toString() ?? 'Verification failed';
@@ -276,8 +279,8 @@ class _OneCoreHomeScreenState extends State<OneCoreHomeScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Downloading online core resources...',
+            Text(
+              _statusText,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _coral),
             ),

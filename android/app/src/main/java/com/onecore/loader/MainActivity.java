@@ -41,17 +41,41 @@ public class MainActivity extends FlutterActivity {
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile EventChannel.EventSink progressSink;
+    private boolean askedStorageOnStart = false;
+    private boolean askedOverlayOnStart = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        mainHandler.postDelayed(this::checkStartupPermissions, 400);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        mainHandler.postDelayed(this::checkStartupPermissions, 300);
+    }
+
+    private void checkStartupPermissions() {
+        if (isFinishing()) return;
         if (!FileCopyTask.hasAllFilesPermission(this)) {
-            mainHandler.postDelayed(() -> {
-                if (!isFinishing() && !FileCopyTask.hasAllFilesPermission(MainActivity.this)) {
-                    FileCopyTask.requestAllFilesPermission(MainActivity.this);
-                }
-            }, 400);
+            if (!askedStorageOnStart) {
+                askedStorageOnStart = true;
+                FileCopyTask.requestAllFilesPermission(this);
+            }
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                && !android.provider.Settings.canDrawOverlays(this)) {
+            if (!askedOverlayOnStart) {
+                askedOverlayOnStart = true;
+                try {
+                    Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Throwable ignored) {}
+            }
         }
     }
 
@@ -188,7 +212,7 @@ public class MainActivity extends FlutterActivity {
             }
 
             boolean obbOk = com.onecore.loader.util.ObbSetup.tryAutoCopy(this, (pct, msg) ->
-                    emitStage("downloading", Math.max(1, pct), null));
+                    emitStage("downloading", Math.max(1, pct), "Copying game OBB (" + Math.max(1, pct) + "%)..."));
             if (!obbOk && !com.onecore.loader.util.ObbSetup.isReady(this)) {
                 String diag = com.onecore.loader.util.ObbSetup.diagnoseOriginal();
                 String err = "OBB setup failed (" + diag + ")";
