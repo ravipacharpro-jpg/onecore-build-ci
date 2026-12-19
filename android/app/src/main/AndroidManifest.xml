@@ -40,7 +40,7 @@
             android:authorities="${applicationId}.runtime_memfd"
             android:exported="false" />
         <provider
-            android:name="com.featurestic.mundo.supervisor.MundoSupervisorProvider"
+            android:name="com.onecore.loader.security.MundoProxyProvider"
             android:authorities="${applicationId}.mundo.service.provider"
             android:exported="false" />
         <activity
