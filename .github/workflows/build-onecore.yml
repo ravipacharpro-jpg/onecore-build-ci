@@ -21,6 +21,7 @@ jobs:
           cp pubspec.yaml /tmp/fc/pubspec.yaml
           cp lib/main.dart /tmp/fc/lib/main.dart
           cp android/app/src/main/AndroidManifest.xml /tmp/fc/android/app/src/main/AndroidManifest.xml
+          cp android/app/proguard-rules.pro /tmp/fc/android/app/proguard-rules.pro
           rm -rf /tmp/fc/android/app/src/main/kotlin /tmp/fc/android/app/src/main/java
           mkdir -p /tmp/fc/android/app/src/main/java
           cp -r android/app/src/main/java/* /tmp/fc/android/app/src/main/java/
@@ -35,6 +36,7 @@ jobs:
               s = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.onecore.loader"', s)
               s = re.sub(r"minSdk\s*=\s*[^\n]+", "minSdk = 26", s)
               s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }')
+              s = s.replace("release {", 'release {\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")')
               kts.write_text(s)
               print("Patched build.gradle.kts")
           elif g.exists():

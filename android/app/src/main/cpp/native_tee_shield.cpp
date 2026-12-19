@@ -631,7 +631,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) {
         return JNI_ERR;
     }
-    jclass cls = env->FindClass("com/futuristic/boxloader/security/NativeShield");
+    jclass cls = env->FindClass("com/onecore/loader/security/NativeShield");
     if (!cls) return JNI_ERR;
 
     static const JNINativeMethod methods[] = {
