@@ -15,7 +15,12 @@ public class OneCoreApp extends Application {
             proc = Application.getProcessName();
         }
         if (proc != null && proc.contains(":mundo_p")) {
-            BoxRuntimeBridge.loadInChildProcess(base);
+            if (BoxRuntimeBridge.loadInChildProcess(base)) {
+                try {
+                    BoxRuntimeBridge.callStatic("net_62v.external.MetaCore", "attachMetaBase",
+                            new Class<?>[]{Context.class}, base);
+                } catch (Throwable ignored) {}
+            }
         }
     }
 }
