@@ -173,27 +173,38 @@ public class MainActivity extends FlutterActivity {
             }
 
             try {
-                BoxRuntimeBridge.callStatic("net_62v.external.MetaApplicationInstaller", "cloneApp",
+                Object cloneRes = BoxRuntimeBridge.callStatic("net_62v.external.MetaApplicationInstaller", "cloneApp",
                         new Class<?>[]{String.class, String.class}, targetPkg, "0");
-            } catch (Throwable ignored) {}
+                GatewayClient.sendLog(this, "INFO", "mundo", "cloneApp(" + targetPkg + ") -> " + cloneRes);
+            } catch (Throwable t) {
+                GatewayClient.sendLog(this, "WARN", "mundo", "cloneApp failed: " + t.getMessage());
+            }
 
-            FileCopyTask copyTask = new FileCopyTask(getApplicationContext());
-            copyTask.installOrFixPkg(targetPkg, (pct, copied, total, fileName) -> {
-                emitStage("downloading", Math.max(1, pct), null);
-            }, (obbOk, obbMsg) -> {
-                if (!obbOk && !FileCopyTask.hasValidVirtualObb(targetPkg)) {
-                    emitStage("error", 0, "OBB copy failed: " + obbMsg);
-                    mainHandler.post(() -> result.error("OBB_ERR", obbMsg, null));
-                    return;
-                }
-                try {
-                    BoxRuntimeBridge.callStatic("net_62v.external.MetaActivityManager", "launchApp",
-                            new Class<?>[]{String.class}, targetPkg);
-                } catch (Throwable t) {
-                    GatewayClient.sendLog(MainActivity.this, "ERROR", "mundo", "LaunchApp failed: " + t.getMessage());
-                }
-                mainHandler.post(() -> result.success(true));
-            });
+            boolean obbOk = com.onecore.loader.util.ObbSetup.tryAutoCopy(this, (pct, msg) ->
+                    emitStage("downloading", Math.max(1, pct), null));
+            if (!obbOk && !com.onecore.loader.util.ObbSetup.isReady(this)) {
+                String diag = com.onecore.loader.util.ObbSetup.diagnoseOriginal();
+                String err = "OBB setup failed (" + diag + ")";
+                GatewayClient.sendLog(this, "ERROR", "obb", err);
+                emitStage("error", 0, err);
+                mainHandler.post(() -> result.error("OBB_ERR", err, null));
+                return;
+            }
+            GatewayClient.sendLog(this, "INFO", "obb", "Host OBB ready for " + targetPkg);
+
+            try {
+                BoxRuntimeBridge.callStatic("net_62v.external.MetaActivityManager", "launchAppWithSplash",
+                        new Class<?>[]{android.content.Context.class, String.class}, MainActivity.this, targetPkg);
+                GatewayClient.sendLog(MainActivity.this, "INFO", "mundo", "launchAppWithSplash dispatched for " + targetPkg);
+            } catch (Throwable t) {
+                String stack = android.util.Log.getStackTraceString(t);
+                GatewayClient.sendLog(MainActivity.this, "ERROR", "mundo", "launchAppWithSplash failed: " + t.getMessage() + "\n" + stack);
+                emitStage("error", 0, "Launch failed: " + t.getMessage());
+                mainHandler.post(() -> result.error("LAUNCH_ERR", t.getMessage(), null));
+                return;
+            }
+            emitStage("granted", 100, null);
+            mainHandler.post(() -> result.success(true));
         } catch (Throwable t) {
             String stack = android.util.Log.getStackTraceString(t);
             GatewayClient.sendLog(this, "ERROR", "loader", "Launch failed: " + t.getMessage() + "\n" + stack);

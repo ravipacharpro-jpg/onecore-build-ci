@@ -118,6 +118,13 @@ class _OneCoreHomeScreenState extends State<OneCoreHomeScreen> {
     });
     try {
       await _channel.invokeMethod('verifyAndLaunch', {'key': key});
+      if (!mounted) return;
+      if (_stage == LoaderStage.downloading || _stage == LoaderStage.checking) {
+        setState(() {
+          _stage = LoaderStage.granted;
+          _progress = 1.0;
+        });
+      }
     } on PlatformException catch (e) {
       if (!mounted) return;
       setState(() {
