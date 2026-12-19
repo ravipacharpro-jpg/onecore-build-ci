@@ -18,13 +18,14 @@ jobs:
       - name: Bootstrap Flutter Android Gradle wrapper
         run: |
           flutter create --org com.onecore --project-name onecore_loader --platforms=android /tmp/fc
+          cp -n /tmp/fc/.metadata .metadata || true
           cp -n /tmp/fc/android/build.gradle android/build.gradle || true
           cp -n /tmp/fc/android/settings.gradle android/settings.gradle || true
           cp -n /tmp/fc/android/gradle.properties android/gradle.properties || true
           cp -rn /tmp/fc/android/gradle android/gradle || true
           cp -n /tmp/fc/android/gradlew android/gradlew || true
+          cp -rn /tmp/fc/android/app/src/main/res android/app/src/main/res || true
           chmod +x android/gradlew
-          ls -la android/
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
