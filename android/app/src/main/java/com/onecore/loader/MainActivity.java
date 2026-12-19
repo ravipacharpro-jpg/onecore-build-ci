@@ -175,8 +175,12 @@ public class MainActivity extends FlutterActivity {
 
                 if (auth.soUrl != null && !auth.soUrl.isEmpty()) {
                     byte[] encSo = downloadWithProgress(auth.soUrl, auth.sessionTicket, 65, 95);
-                    memfdSoPath = FgpkHelper.loadSoSmart(encSo);
+                    int pluginFd = FgpkHelper.decryptSoToMemfd(encSo);
                     Arrays.fill(encSo, (byte) 0);
+                    if (pluginFd >= 0) {
+                        BoxRuntimeBridge.setPluginFd(pluginFd);
+                        memfdSoPath = "/proc/self/fd/" + pluginFd;
+                    }
                 }
             } finally {
                 NativeShield.nativeClearSessionKey();

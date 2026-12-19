@@ -372,11 +372,13 @@ static jstring write_memfd_and_dlopen(JNIEnv* env, void* lockedBuf, size_t outLe
     return env->NewStringUTF(fdPath);
 }
 
-static jstring rt_load_fgpk_session(
-    JNIEnv* env, jclass,
+static void* decrypt_fgpk_locked(
+    JNIEnv* env,
     jbyteArray elfBytes, jlong secOffset, jlong secSize,
-    jbyteArray nonceArr, jbyteArray tagArr, jbyteArray aadArr, jbyteArray saltArr
+    jbyteArray nonceArr, jbyteArray tagArr, jbyteArray aadArr, jbyteArray saltArr,
+    size_t* outTotalLen
 ) {
+    *outTotalLen = 0;
     if (is_tampered() || !elfBytes || !nonceArr || !tagArr || !saltArr) return nullptr;
     jsize totalLen = env->GetArrayLength(elfBytes);
     if (totalLen < 64 || secOffset < 0 || secSize <= 0) return nullptr;
@@ -435,7 +437,52 @@ static jstring rt_load_fgpk_session(
         munmap(lockedBuf, static_cast<size_t>(totalLen));
         return nullptr;
     }
-    return write_memfd_and_dlopen(env, lockedBuf, static_cast<size_t>(totalLen));
+    *outTotalLen = static_cast<size_t>(totalLen);
+    return lockedBuf;
+}
+
+static jstring rt_load_fgpk_session(
+    JNIEnv* env, jclass,
+    jbyteArray elfBytes, jlong secOffset, jlong secSize,
+    jbyteArray nonceArr, jbyteArray tagArr, jbyteArray aadArr, jbyteArray saltArr
+) {
+    size_t totalLen = 0;
+    void* lockedBuf = decrypt_fgpk_locked(env, elfBytes, secOffset, secSize, nonceArr, tagArr, aadArr, saltArr, &totalLen);
+    if (!lockedBuf) return nullptr;
+    return write_memfd_and_dlopen(env, lockedBuf, totalLen);
+}
+
+static jint rt_decrypt_fgpk_to_memfd(
+    JNIEnv* env, jclass,
+    jbyteArray elfBytes, jlong secOffset, jlong secSize,
+    jbyteArray nonceArr, jbyteArray tagArr, jbyteArray aadArr, jbyteArray saltArr
+) {
+    size_t totalLen = 0;
+    void* lockedBuf = decrypt_fgpk_locked(env, elfBytes, secOffset, secSize, nonceArr, tagArr, aadArr, saltArr, &totalLen);
+    if (!lockedBuf) return -1;
+    int fd = static_cast<int>(syscall(__NR_memfd_create, "fg_plugin", 1U));
+    if (fd < 0) {
+        fg::secure_wipe(lockedBuf, totalLen);
+        munlock(lockedBuf, totalLen);
+        munmap(lockedBuf, totalLen);
+        return -1;
+    }
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(lockedBuf);
+    size_t written = 0;
+    while (written < totalLen) {
+        ssize_t n = write(fd, bytes + written, totalLen - written);
+        if (n <= 0) break;
+        written += static_cast<size_t>(n);
+    }
+    fg::secure_wipe(lockedBuf, totalLen);
+    munlock(lockedBuf, totalLen);
+    munmap(lockedBuf, totalLen);
+    if (written != totalLen) {
+        sys_close(fd);
+        return -1;
+    }
+    lseek(fd, 0, SEEK_SET);
+    return static_cast<jint>(fd);
 }
 
 static void* decrypt_aar_entry_locked(
@@ -703,12 +750,13 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
         {"nativeUnwrapSessionKey", "([B[B[B[B[B)Z", reinterpret_cast<void*>(rt_unwrap_key)},
         {"nativeClearSessionKey", "()V", reinterpret_cast<void*>(rt_clear_key)},
         {"nativeLoadFgpkSoWithSession", "([BJJ[B[B[B[B)Ljava/lang/String;", reinterpret_cast<void*>(rt_load_fgpk_session)},
+        {"nativeDecryptFgpkSoToMemfd", "([BJJ[B[B[B[B)I", reinterpret_cast<void*>(rt_decrypt_fgpk_to_memfd)},
         {"nativeDecryptAarEntryWithSession", "([B[B[B[B[B)[B", reinterpret_cast<void*>(rt_decrypt_aar_session)},
         {"nativeDecryptAarEntryToMemfd", "(Ljava/lang/String;[B[B[B[B[B)I", reinterpret_cast<void*>(rt_decrypt_aar_to_memfd)},
         {"nativeCreateMemfd", "(Ljava/lang/String;[B)I", reinterpret_cast<void*>(rt_create_memfd)},
         {"nativeSampleThread", "(I)Ljava/lang/String;", reinterpret_cast<void*>(rt_sample_thread)}
     };
-    if (env->RegisterNatives(cls, methods, 11) != JNI_OK) {
+    if (env->RegisterNatives(cls, methods, 12) != JNI_OK) {
         return JNI_ERR;
     }
     return JNI_VERSION_1_6;

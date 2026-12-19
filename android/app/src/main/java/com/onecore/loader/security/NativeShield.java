@@ -19,6 +19,9 @@ public final class NativeShield {
     public static native String nativeLoadFgpkSoWithSession(
             byte[] elfBytes, long secOffset, long secSize,
             byte[] nonce12, byte[] tag16, byte[] aadBytes, byte[] saltBytes);
+    public static native int nativeDecryptFgpkSoToMemfd(
+            byte[] elfBytes, long secOffset, long secSize,
+            byte[] nonce12, byte[] tag16, byte[] aadBytes, byte[] saltBytes);
     public static native byte[] nativeDecryptAarEntryWithSession(
             byte[] ctBytes, byte[] nonce12, byte[] tag16, byte[] aadBytes, byte[] saltBytes);
     public static native int nativeDecryptAarEntryToMemfd(

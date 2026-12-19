@@ -24,11 +24,16 @@ public final class BoxRuntimeBridge {
     private static volatile ClassLoader sLoader;
     private static volatile ParcelFileDescriptor sDexPfd;
     private static volatile ParcelFileDescriptor sCorePfd;
+    private static volatile ParcelFileDescriptor sPluginPfd;
     private static final List<ParcelFileDescriptor> sExtraSoPfds = new ArrayList<>();
     private static final List<ParcelFileDescriptor> sAllDexPfds = new ArrayList<>();
     private static volatile String sCoreFdPath = "";
 
     private BoxRuntimeBridge() {}
+
+    public static synchronized void setPluginFd(int fd) {
+        if (fd >= 0) sPluginPfd = ParcelFileDescriptor.adoptFd(fd);
+    }
 
     public static synchronized void setExtraSoPfd(ParcelFileDescriptor pfd) {
         if (pfd != null) sExtraSoPfds.add(pfd);
@@ -68,6 +73,9 @@ public final class BoxRuntimeBridge {
             Bundle b = new Bundle();
             b.putParcelable("dex_pfd", sDexPfd.dup());
             b.putParcelable("core_pfd", sCorePfd.dup());
+            if (sPluginPfd != null) {
+                b.putParcelable("plugin_pfd", sPluginPfd.dup());
+            }
             ArrayList<ParcelFileDescriptor> extraSos = new ArrayList<>();
             for (ParcelFileDescriptor p : sExtraSoPfds) {
                 extraSos.add(p.dup());
@@ -125,10 +133,53 @@ public final class BoxRuntimeBridge {
             System.load(sCoreFdPath);
             sLoader = new InMemoryDexClassLoader(buffers.toArray(new ByteBuffer[0]), base.getClassLoader());
             injectDexElements(base.getClassLoader(), sLoader);
+
+            final ParcelFileDescriptor pluginPfd = res.getParcelable("plugin_pfd");
+            if (pluginPfd != null) {
+                sPluginPfd = pluginPfd;
+                startPluginWatcher(base, pluginPfd);
+            }
             return true;
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    private static void startPluginWatcher(Context base, ParcelFileDescriptor pluginPfd) {
+        new Thread(() -> {
+            try {
+                boolean ready = false;
+                for (int i = 0; i < 160; i++) {
+                    if (isProcMapped("libUE4.so", "libanogs.so") || isProcMapped("libil2cpp.so")) {
+                        ready = true;
+                        break;
+                    }
+                    Thread.sleep(i < 20 ? 150L : 300L);
+                }
+                Thread.sleep(ready ? 3000L : 5000L);
+                System.load("/proc/self/fd/" + pluginPfd.getFd());
+                com.onecore.loader.net.GatewayClient.sendLog(base, "INFO", "so", "Plugin .so loaded in :mundo_p4 (ready=" + ready + ")");
+            } catch (Throwable t) {
+                com.onecore.loader.net.GatewayClient.sendLog(base, "ERROR", "so", "Plugin .so load failed in :mundo_p4: " + t.getMessage());
+            }
+        }, "OneCore-PluginLoader").start();
+    }
+
+    private static boolean isProcMapped(String... libs) {
+        boolean[] found = new boolean[libs.length];
+        int left = libs.length;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader("/proc/self/maps"))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                for (int i = 0; i < libs.length; i++) {
+                    if (!found[i] && line.contains(libs[i])) {
+                        found[i] = true;
+                        if (--left == 0) return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     private static void injectDexElements(ClassLoader target, ClassLoader source) {
