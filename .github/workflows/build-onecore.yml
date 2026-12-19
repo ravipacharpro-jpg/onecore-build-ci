@@ -15,20 +15,41 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - name: Bootstrap Flutter Android Gradle wrapper
+      - name: Assemble Flutter + C++ project from fresh template
         run: |
           flutter create --org com.onecore --project-name onecore_loader --platforms=android /tmp/fc
-          cp -n /tmp/fc/.metadata .metadata || true
-          cp -n /tmp/fc/android/build.gradle android/build.gradle || true
-          cp -n /tmp/fc/android/settings.gradle android/settings.gradle || true
-          cp -n /tmp/fc/android/gradle.properties android/gradle.properties || true
-          cp -rn /tmp/fc/android/gradle android/gradle || true
-          cp -n /tmp/fc/android/gradlew android/gradlew || true
-          cp -rn /tmp/fc/android/app/src/main/res android/app/src/main/res || true
-          chmod +x android/gradlew
-      - run: flutter pub get
-      - run: flutter build apk --release --split-per-abi
+          cp pubspec.yaml /tmp/fc/pubspec.yaml
+          cp lib/main.dart /tmp/fc/lib/main.dart
+          cp android/app/src/main/AndroidManifest.xml /tmp/fc/android/app/src/main/AndroidManifest.xml
+          rm -rf /tmp/fc/android/app/src/main/kotlin /tmp/fc/android/app/src/main/java
+          mkdir -p /tmp/fc/android/app/src/main/java
+          cp -r android/app/src/main/java/* /tmp/fc/android/app/src/main/java/
+          cp -r android/app/src/main/cpp /tmp/fc/android/app/src/main/cpp
+          python3 - <<'PY'
+          import pathlib, re
+          kts = pathlib.Path("/tmp/fc/android/app/build.gradle.kts")
+          g = pathlib.Path("/tmp/fc/android/app/build.gradle")
+          if kts.exists():
+              s = kts.read_text()
+              s = re.sub(r"minSdk\s*=\s*[^\n]+", "minSdk = 26", s)
+              s = s.replace("defaultConfig {", 'defaultConfig {\n        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }')
+              s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }')
+              kts.write_text(s)
+              print("Patched build.gradle.kts")
+          elif g.exists():
+              s = g.read_text()
+              s = re.sub(r"minSdkVersion\s+[^\n]+", "minSdkVersion 26", s)
+              s = s.replace("defaultConfig {", 'defaultConfig {\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }')
+              s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }')
+              g.write_text(s)
+              print("Patched build.gradle")
+          PY
+      - name: Build Release APKs
+        working-directory: /tmp/fc
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: onecore-release-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          path: /tmp/fc/build/app/outputs/flutter-apk/*.apk
