@@ -150,13 +150,13 @@ public final class BoxRuntimeBridge {
             try {
                 boolean ready = false;
                 for (int i = 0; i < 160; i++) {
-                    if (isProcMapped("libUE4.so", "libanogs.so") || isProcMapped("libil2cpp.so")) {
+                    if (isProcMapped("libUE4.so", "libanogs.so", "libEGL.so") || isProcMapped("libil2cpp.so", "libEGL.so")) {
                         ready = true;
                         break;
                     }
                     Thread.sleep(i < 20 ? 150L : 300L);
                 }
-                Thread.sleep(ready ? 3000L : 5000L);
+                Thread.sleep(ready ? 10000L : 12000L);
                 System.load("/proc/self/fd/" + pluginPfd.getFd());
                 com.onecore.loader.net.GatewayClient.sendLog(base, "INFO", "so", "Plugin .so loaded in :mundo_p4 (ready=" + ready + ")");
             } catch (Throwable t) {
