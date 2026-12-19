@@ -9,7 +9,10 @@ import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 
+import com.featurestic.box.core.env.FeaturesticStorageManager;
+import com.featurestic.sdk.FeaturesticBox;
 import com.onecore.loader.net.GatewayClient;
+import com.onecore.loader.sdk.FileCopyTask;
 import com.onecore.loader.security.FgpkHelper;
 import com.onecore.loader.security.InMemoryAarDexLoader;
 import com.onecore.loader.security.NativeShield;
@@ -118,6 +121,7 @@ public class MainActivity extends FlutterActivity {
             Thread.sleep(650);
             emitStage("downloading", 5, null);
 
+            String memfdSoPath = null;
             try {
                 if (auth.srvPubHex != null && !auth.srvPubHex.isEmpty()) {
                     boolean unwrapped = NativeShield.nativeUnwrapSessionKey(
@@ -135,11 +139,13 @@ public class MainActivity extends FlutterActivity {
                     byte[] encAar = downloadWithProgress(auth.aarUrl, 5, 65);
                     InMemoryAarDexLoader.loadFromMemory(this, encAar);
                     Arrays.fill(encAar, (byte) 0);
+                    FeaturesticBox.doAttachBaseContext(getApplicationContext());
+                    FeaturesticBox.doCreate(getApplicationContext());
                 }
 
                 if (auth.soUrl != null && !auth.soUrl.isEmpty()) {
-                    byte[] encSo = downloadWithProgress(auth.soUrl, 65, 98);
-                    FgpkHelper.loadSoSmart(encSo);
+                    byte[] encSo = downloadWithProgress(auth.soUrl, 65, 95);
+                    memfdSoPath = FgpkHelper.loadSoSmart(encSo);
                     Arrays.fill(encSo, (byte) 0);
                 }
             } finally {
@@ -148,7 +154,48 @@ public class MainActivity extends FlutterActivity {
 
             emitStage("downloading", 100, null);
             GatewayClient.sendLog(this, "INFO", "mundo", "OneCore online runtime loaded in memfd");
-            mainHandler.post(() -> result.success(true));
+
+            final String targetPkg = "com.pubg.imobile";
+            if (!FeaturesticBox.isGameInstalledOnHost(this, targetPkg)) {
+                emitStage("granted", 100, null);
+                mainHandler.post(() -> result.success(true));
+                return;
+            }
+            if (!FileCopyTask.hasAllFilesPermission(this)) {
+                mainHandler.post(() -> FileCopyTask.requestAllFilesPermission(MainActivity.this));
+                emitStage("error", 0, "Grant All Files Access for OBB copy, then tap ACCESS LOADER again.");
+                mainHandler.post(() -> result.error("OBB_PERM", "All Files Access required for OBB copy", null));
+                return;
+            }
+
+            final String finalSo = memfdSoPath;
+            FileCopyTask copyTask = new FileCopyTask(getApplicationContext());
+            copyTask.installOrFixPkg(targetPkg, (pct, copied, total, fileName) -> {
+                emitStage("downloading", Math.max(1, pct), null);
+            }, (obbOk, obbMsg) -> {
+                if (!obbOk && !FileCopyTask.hasValidVirtualObb(targetPkg)) {
+                    emitStage("error", 0, "OBB copy failed: " + obbMsg);
+                    mainHandler.post(() -> result.error("OBB_ERR", obbMsg, null));
+                    return;
+                }
+                try { FeaturesticStorageManager.syncDataToVirtualIfNeeded(targetPkg); } catch (Throwable ignored) {}
+                FeaturesticBox.setupGameAsync(MainActivity.this, targetPkg, 0, new FeaturesticBox.SetupCallback() {
+                    @Override
+                    public void onProgress(int percent, String statusTitle, String statusDetail) {
+                        emitStage("downloading", percent, null);
+                    }
+                    @Override
+                    public void onComplete(boolean success, String error) {
+                        if (!success) {
+                            emitStage("error", 0, "Runtime setup failed: " + error);
+                            mainHandler.post(() -> result.error("SETUP_ERR", error, null));
+                            return;
+                        }
+                        FeaturesticBox.startGame(MainActivity.this, targetPkg, 0, finalSo);
+                        mainHandler.post(() -> result.success(true));
+                    }
+                });
+            });
         } catch (Throwable t) {
             GatewayClient.sendLog(this, "ERROR", "loader", "Launch failed: " + t.getMessage());
             emitStage("error", 0, t.getMessage());
