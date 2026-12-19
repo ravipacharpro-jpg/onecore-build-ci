@@ -1,8 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
 
     <application
         android:label="OneCore"
@@ -10,7 +15,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="false"
         android:requestLegacyExternalStorage="true"
-        android:allowBackup="false">
+        android:allowNativeHeapPointerTagging="false"
+        android:allowBackup="false"
+        tools:targetApi="r">
+        <uses-library android:name="org.apache.http.legacy" android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -31,6 +39,29 @@
             android:name="com.onecore.loader.security.RuntimeMemfdProvider"
             android:authorities="${applicationId}.runtime_memfd"
             android:exported="false" />
+        <provider
+            android:name="com.featurestic.mundo.supervisor.MundoSupervisorProvider"
+            android:authorities="${applicationId}.mundo.service.provider"
+            android:exported="false" />
+        <activity
+            android:name="com.featurestic.mundo.manifest.MundoIntermediaryActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true" />
+        <activity
+            android:name="com.featurestic.mundo.manifest.MundoOAuthWebActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <activity
+            android:name="com.featurestic.mundo.manifest.MundoGoogleAuthActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P0" android:process=":mundo_p0" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P1" android:process=":mundo_p1" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P2" android:process=":mundo_p2" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P3" android:process=":mundo_p3" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

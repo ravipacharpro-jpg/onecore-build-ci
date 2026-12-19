@@ -248,33 +248,15 @@ public class FileCopyTask {
     public void installOrFixPkg(final String pkg, final ProgressCallback progressCallback, final ObbCallback callback) {
         new Thread(() -> {
             try {
-                Object core = BoxRuntimeBridge.boxCore();
-                if (core == null) {
-                    postResult(callback, false, "FeaturesticBoxCore unavailable");
-                    return;
-                }
-
-                if (context != null) {
-                    BoxRuntimeBridge.call(core, "ensureInitialized", new Class<?>[]{Context.class}, context);
-                }
-
-                boolean installed = Boolean.TRUE.equals(BoxRuntimeBridge.call(core, "isInstalled", new Class<?>[]{String.class, int.class}, pkg, USER_ID));
+                boolean installed = Boolean.TRUE.equals(BoxRuntimeBridge.callStatic(
+                        "net_62v.external.MetaPackageManager", "isInnerAppInstalled", new Class<?>[]{String.class}, pkg));
                 if (!installed) {
-                    Object result = BoxRuntimeBridge.call(core, "installPackageAsUser", new Class<?>[]{String.class, int.class}, pkg, USER_ID);
-                    boolean ok = result != null && BoxRuntimeBridge.getBoolField(result, "success");
-                    installed = Boolean.TRUE.equals(BoxRuntimeBridge.call(core, "isInstalled", new Class<?>[]{String.class, int.class}, pkg, USER_ID));
-                    if (!ok && !installed) {
-                        String hostApk = com.featurestic.sdk.FeaturesticBox.findHostApkPath(context, pkg);
-                        if (hostApk != null && !hostApk.isEmpty()) {
-                            result = BoxRuntimeBridge.call(core, "installPackageAsUser", new Class<?>[]{String.class, int.class}, hostApk, USER_ID);
-                            ok = result != null && BoxRuntimeBridge.getBoolField(result, "success");
-                        }
-                    }
-                    installed = Boolean.TRUE.equals(BoxRuntimeBridge.call(core, "isInstalled", new Class<?>[]{String.class, int.class}, pkg, USER_ID));
-                    if (!installed && !ok) {
-                        String msg = result != null ? BoxRuntimeBridge.getStringField(result, "msg") : "";
-                        String err = !msg.isEmpty() ? msg : "Install failed";
-                        postResult(callback, false, "Install failed: " + err);
+                    Object res = BoxRuntimeBridge.callStatic(
+                            "net_62v.external.MetaApplicationInstaller", "cloneApp", new Class<?>[]{String.class, String.class}, pkg, "0");
+                    installed = Boolean.TRUE.equals(BoxRuntimeBridge.callStatic(
+                            "net_62v.external.MetaPackageManager", "isInnerAppInstalled", new Class<?>[]{String.class}, pkg));
+                    if (!installed && (res == null || !Integer.valueOf(0).equals(res))) {
+                        postResult(callback, false, "Mundo install failed for " + pkg);
                         return;
                     }
                 }

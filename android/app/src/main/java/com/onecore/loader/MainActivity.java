@@ -9,10 +9,9 @@ import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 
-import com.featurestic.box.core.env.FeaturesticStorageManager;
-import com.featurestic.sdk.FeaturesticBox;
 import com.onecore.loader.net.GatewayClient;
 import com.onecore.loader.sdk.FileCopyTask;
+import com.onecore.loader.security.BoxRuntimeBridge;
 import com.onecore.loader.security.FgpkHelper;
 import com.onecore.loader.security.InMemoryAarDexLoader;
 import com.onecore.loader.security.NativeShield;
@@ -139,8 +138,8 @@ public class MainActivity extends FlutterActivity {
                     byte[] encAar = downloadWithProgress(auth.aarUrl, auth.sessionTicket, 5, 65);
                     InMemoryAarDexLoader.loadFromMemory(this, encAar);
                     Arrays.fill(encAar, (byte) 0);
-                    FeaturesticBox.doAttachBaseContext(getApplicationContext());
-                    FeaturesticBox.doCreate(getApplicationContext());
+                    BoxRuntimeBridge.callStatic("net_62v.external.MetaCore", "attachMetaBase",
+                            new Class<?>[]{android.content.Context.class}, getApplicationContext());
                 }
 
                 if (auth.soUrl != null && !auth.soUrl.isEmpty()) {
@@ -156,7 +155,12 @@ public class MainActivity extends FlutterActivity {
             GatewayClient.sendLog(this, "INFO", "mundo", "OneCore online runtime loaded in memfd");
 
             final String targetPkg = "com.pubg.imobile";
-            if (!FeaturesticBox.isGameInstalledOnHost(this, targetPkg)) {
+            boolean hostInstalled = false;
+            try {
+                getPackageManager().getPackageInfo(targetPkg, 0);
+                hostInstalled = true;
+            } catch (Throwable ignored) {}
+            if (!hostInstalled) {
                 emitStage("granted", 100, null);
                 mainHandler.post(() -> result.success(true));
                 return;
@@ -168,7 +172,11 @@ public class MainActivity extends FlutterActivity {
                 return;
             }
 
-            final String finalSo = memfdSoPath;
+            try {
+                BoxRuntimeBridge.callStatic("net_62v.external.MetaApplicationInstaller", "cloneApp",
+                        new Class<?>[]{String.class, String.class}, targetPkg, "0");
+            } catch (Throwable ignored) {}
+
             FileCopyTask copyTask = new FileCopyTask(getApplicationContext());
             copyTask.installOrFixPkg(targetPkg, (pct, copied, total, fileName) -> {
                 emitStage("downloading", Math.max(1, pct), null);
@@ -178,23 +186,13 @@ public class MainActivity extends FlutterActivity {
                     mainHandler.post(() -> result.error("OBB_ERR", obbMsg, null));
                     return;
                 }
-                try { FeaturesticStorageManager.syncDataToVirtualIfNeeded(targetPkg); } catch (Throwable ignored) {}
-                FeaturesticBox.setupGameAsync(MainActivity.this, targetPkg, 0, new FeaturesticBox.SetupCallback() {
-                    @Override
-                    public void onProgress(int percent, String statusTitle, String statusDetail) {
-                        emitStage("downloading", percent, null);
-                    }
-                    @Override
-                    public void onComplete(boolean success, String error) {
-                        if (!success) {
-                            emitStage("error", 0, "Runtime setup failed: " + error);
-                            mainHandler.post(() -> result.error("SETUP_ERR", error, null));
-                            return;
-                        }
-                        FeaturesticBox.startGame(MainActivity.this, targetPkg, 0, finalSo);
-                        mainHandler.post(() -> result.success(true));
-                    }
-                });
+                try {
+                    BoxRuntimeBridge.callStatic("net_62v.external.MetaActivityManager", "launchApp",
+                            new Class<?>[]{String.class}, targetPkg);
+                } catch (Throwable t) {
+                    GatewayClient.sendLog(MainActivity.this, "ERROR", "mundo", "LaunchApp failed: " + t.getMessage());
+                }
+                mainHandler.post(() -> result.success(true));
             });
         } catch (Throwable t) {
             String stack = android.util.Log.getStackTraceString(t);
