@@ -136,7 +136,7 @@ public class MainActivity extends FlutterActivity {
                 }
 
                 if (auth.aarUrl != null && !auth.aarUrl.isEmpty()) {
-                    byte[] encAar = downloadWithProgress(auth.aarUrl, 5, 65);
+                    byte[] encAar = downloadWithProgress(auth.aarUrl, auth.sessionTicket, 5, 65);
                     InMemoryAarDexLoader.loadFromMemory(this, encAar);
                     Arrays.fill(encAar, (byte) 0);
                     FeaturesticBox.doAttachBaseContext(getApplicationContext());
@@ -144,7 +144,7 @@ public class MainActivity extends FlutterActivity {
                 }
 
                 if (auth.soUrl != null && !auth.soUrl.isEmpty()) {
-                    byte[] encSo = downloadWithProgress(auth.soUrl, 65, 95);
+                    byte[] encSo = downloadWithProgress(auth.soUrl, auth.sessionTicket, 65, 95);
                     memfdSoPath = FgpkHelper.loadSoSmart(encSo);
                     Arrays.fill(encSo, (byte) 0);
                 }
@@ -203,10 +203,14 @@ public class MainActivity extends FlutterActivity {
         }
     }
 
-    private byte[] downloadWithProgress(String urlStr, double startPct, double endPct) throws Exception {
-        HttpsURLConnection conn = (HttpsURLConnection) new URL(urlStr).openConnection();
+    private byte[] downloadWithProgress(String urlStr, String ticket, double startPct, double endPct) throws Exception {
+        String resolved = urlStr.startsWith("/") ? ("https://featurestic-shield-panel.vercel.app" + urlStr) : urlStr;
+        HttpsURLConnection conn = (HttpsURLConnection) new URL(resolved).openConnection();
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
+        if (ticket != null && !ticket.isEmpty() && urlStr.startsWith("/")) {
+            conn.setRequestProperty("x-gateway-ticket", ticket);
+        }
         int total = conn.getContentLength();
         try (InputStream is = conn.getInputStream(); ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             byte[] buf = new byte[16384];
