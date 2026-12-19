@@ -46,6 +46,13 @@ public class MainActivity extends FlutterActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        if (!FileCopyTask.hasAllFilesPermission(this)) {
+            mainHandler.postDelayed(() -> {
+                if (!isFinishing() && !FileCopyTask.hasAllFilesPermission(MainActivity.this)) {
+                    FileCopyTask.requestAllFilesPermission(MainActivity.this);
+                }
+            }, 400);
+        }
     }
 
     @Override

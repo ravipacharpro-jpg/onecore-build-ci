@@ -77,6 +77,7 @@ public final class InMemoryAarDexLoader {
                                 coreFd = sFd;
                             } else {
                                 ParcelFileDescriptor pfd = ParcelFileDescriptor.adoptFd(sFd);
+                                BoxRuntimeBridge.setExtraSoPfd(pfd);
                                 System.load("/proc/self/fd/" + pfd.getFd());
                             }
                         }
@@ -98,7 +99,7 @@ public final class InMemoryAarDexLoader {
                         dexBuffers.add(ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size()));
                     }
                     if (fd != dexFd) {
-                        ParcelFileDescriptor.adoptFd(fd).close();
+                        BoxRuntimeBridge.addDexPfd(fd);
                     }
                 }
             }

@@ -6,10 +6,13 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 
 import java.io.FileInputStream;
+import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.util.ArrayList;
+import java.util.List;
 
 import dalvik.system.InMemoryDexClassLoader;
 
@@ -21,9 +24,19 @@ public final class BoxRuntimeBridge {
     private static volatile ClassLoader sLoader;
     private static volatile ParcelFileDescriptor sDexPfd;
     private static volatile ParcelFileDescriptor sCorePfd;
+    private static final List<ParcelFileDescriptor> sExtraSoPfds = new ArrayList<>();
+    private static final List<ParcelFileDescriptor> sAllDexPfds = new ArrayList<>();
     private static volatile String sCoreFdPath = "";
 
     private BoxRuntimeBridge() {}
+
+    public static synchronized void setExtraSoPfd(ParcelFileDescriptor pfd) {
+        if (pfd != null) sExtraSoPfds.add(pfd);
+    }
+
+    public static synchronized void addDexPfd(int fd) {
+        if (fd >= 0) sAllDexPfds.add(ParcelFileDescriptor.adoptFd(fd));
+    }
 
     public static synchronized void setRuntime(ByteBuffer[] dexBuffers, ClassLoader parent, int dexFd, int coreFd) {
         if (dexFd >= 0) {
@@ -35,6 +48,7 @@ public final class BoxRuntimeBridge {
             System.load(sCoreFdPath);
         }
         sLoader = new InMemoryDexClassLoader(dexBuffers, parent);
+        injectDexElements(parent, sLoader);
     }
 
     public static boolean isLoaded() {
@@ -54,6 +68,16 @@ public final class BoxRuntimeBridge {
             Bundle b = new Bundle();
             b.putParcelable("dex_pfd", sDexPfd.dup());
             b.putParcelable("core_pfd", sCorePfd.dup());
+            ArrayList<ParcelFileDescriptor> extraSos = new ArrayList<>();
+            for (ParcelFileDescriptor p : sExtraSoPfds) {
+                extraSos.add(p.dup());
+            }
+            b.putParcelableArrayList("extra_so_pfds", extraSos);
+            ArrayList<ParcelFileDescriptor> extraDexs = new ArrayList<>();
+            for (ParcelFileDescriptor p : sAllDexPfds) {
+                extraDexs.add(p.dup());
+            }
+            b.putParcelableArrayList("extra_dex_pfds", extraDexs);
             return b;
         } catch (Throwable t) {
             return null;
@@ -63,7 +87,7 @@ public final class BoxRuntimeBridge {
     public static synchronized boolean loadInChildProcess(Context base) {
         if (sLoader != null) return true;
         try {
-            Uri uri = Uri.parse("content://" + base.getPackageName() + ".rambridge");
+            Uri uri = Uri.parse("content://" + base.getPackageName() + ".runtime_memfd");
             Bundle res = base.getContentResolver().call(uri, "get_fds", null, null);
             if (res == null) return false;
             res.setClassLoader(ParcelFileDescriptor.class.getClassLoader());
@@ -71,21 +95,58 @@ public final class BoxRuntimeBridge {
             ParcelFileDescriptor corePfd = res.getParcelable("core_pfd");
             if (dexPfd == null || corePfd == null) return false;
 
-            ByteBuffer direct;
+            ArrayList<ParcelFileDescriptor> extraSos = res.getParcelableArrayList("extra_so_pfds");
+            if (extraSos != null) {
+                for (ParcelFileDescriptor p : extraSos) {
+                    sExtraSoPfds.add(p);
+                    System.load("/proc/self/fd/" + p.getFd());
+                }
+            }
+
+            List<ByteBuffer> buffers = new ArrayList<>();
             try (FileInputStream fis = new FileInputStream(dexPfd.getFileDescriptor());
                  FileChannel ch = fis.getChannel()) {
-                direct = ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size());
+                buffers.add(ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size()));
+            }
+            ArrayList<ParcelFileDescriptor> extraDexs = res.getParcelableArrayList("extra_dex_pfds");
+            if (extraDexs != null) {
+                for (ParcelFileDescriptor p : extraDexs) {
+                    sAllDexPfds.add(p);
+                    try (FileInputStream fis = new FileInputStream(p.getFileDescriptor());
+                         FileChannel ch = fis.getChannel()) {
+                        buffers.add(ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size()));
+                    }
+                }
             }
 
             sDexPfd = dexPfd;
             sCorePfd = corePfd;
             sCoreFdPath = "/proc/self/fd/" + corePfd.getFd();
             System.load(sCoreFdPath);
-            sLoader = new InMemoryDexClassLoader(new ByteBuffer[]{direct}, base.getClassLoader());
+            sLoader = new InMemoryDexClassLoader(buffers.toArray(new ByteBuffer[0]), base.getClassLoader());
+            injectDexElements(base.getClassLoader(), sLoader);
             return true;
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    private static void injectDexElements(ClassLoader target, ClassLoader source) {
+        try {
+            Field pathListField = dalvik.system.BaseDexClassLoader.class.getDeclaredField("pathList");
+            pathListField.setAccessible(true);
+            Object targetPathList = pathListField.get(target);
+            Object sourcePathList = pathListField.get(source);
+            Field dexElementsField = targetPathList.getClass().getDeclaredField("dexElements");
+            dexElementsField.setAccessible(true);
+            Object[] targetElements = (Object[]) dexElementsField.get(targetPathList);
+            Object[] sourceElements = (Object[]) dexElementsField.get(sourcePathList);
+            if (targetElements == null || sourceElements == null) return;
+            Object combined = Array.newInstance(targetElements.getClass().getComponentType(), targetElements.length + sourceElements.length);
+            System.arraycopy(targetElements, 0, combined, 0, targetElements.length);
+            System.arraycopy(sourceElements, 0, combined, targetElements.length, sourceElements.length);
+            dexElementsField.set(targetPathList, combined);
+        } catch (Throwable ignored) {}
     }
 
     public static Class<?> loadClass(String name) {
