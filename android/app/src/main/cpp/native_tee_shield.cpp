@@ -625,6 +625,67 @@ static jint rt_create_memfd(JNIEnv* env, jclass, jstring nameStr, jbyteArray dat
     return static_cast<jint>(fd);
 }
 
+#include <dlfcn.h>
+#include <signal.h>
+#include <ucontext.h>
+#include <atomic>
+#include <cstdio>
+
+static std::atomic<int> g_sample_done{0};
+static uintptr_t g_sample_pc = 0;
+static uintptr_t g_sample_lr = 0;
+static uintptr_t g_sample_sp = 0;
+
+static void sample_sigusr2_handler(int, siginfo_t*, void* uctx) {
+#if defined(__aarch64__)
+    if (uctx) {
+        auto* uc = reinterpret_cast<ucontext_t*>(uctx);
+        g_sample_pc = static_cast<uintptr_t>(uc->uc_mcontext.pc);
+        g_sample_lr = static_cast<uintptr_t>(uc->uc_mcontext.regs[30]);
+        g_sample_sp = static_cast<uintptr_t>(uc->uc_mcontext.sp);
+    }
+#endif
+    g_sample_done.store(1, std::memory_order_release);
+}
+
+static jstring JNICALL rt_sample_thread(JNIEnv* env, jclass, jint tid) {
+    struct sigaction sa{}, old_sa{};
+    sa.sa_sigaction = sample_sigusr2_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO;
+    g_sample_pc = 0;
+    g_sample_lr = 0;
+    g_sample_sp = 0;
+    g_sample_done.store(0, std::memory_order_release);
+    if (sigaction(SIGUSR2, &sa, &old_sa) != 0) {
+        return env->NewStringUTF("sigaction failed");
+    }
+    syscall(__NR_tgkill, getpid(), static_cast<pid_t>(tid), SIGUSR2);
+    for (int i = 0; i < 50 && !g_sample_done.load(std::memory_order_acquire); ++i) {
+        usleep(10000);
+    }
+    sigaction(SIGUSR2, &old_sa, nullptr);
+    if (!g_sample_done.load(std::memory_order_acquire)) {
+        return env->NewStringUTF("sample timeout (SIGUSR2 masked?)");
+    }
+    Dl_info dpc{}, dlr{};
+    dladdr(reinterpret_cast<void*>(g_sample_pc), &dpc);
+    dladdr(reinterpret_cast<void*>(g_sample_lr), &dlr);
+    char buf[1024];
+    snprintf(buf, sizeof(buf),
+             "pc=0x%lx (%s %s+0x%lx)\nlr=0x%lx (%s %s+0x%lx)\nsp=0x%lx",
+             static_cast<unsigned long>(g_sample_pc),
+             dpc.dli_fname ? dpc.dli_fname : "?",
+             dpc.dli_sname ? dpc.dli_sname : "?",
+             dpc.dli_fbase ? static_cast<unsigned long>(g_sample_pc - reinterpret_cast<uintptr_t>(dpc.dli_fbase)) : 0UL,
+             static_cast<unsigned long>(g_sample_lr),
+             dlr.dli_fname ? dlr.dli_fname : "?",
+             dlr.dli_sname ? dlr.dli_sname : "?",
+             dlr.dli_fbase ? static_cast<unsigned long>(g_sample_lr - reinterpret_cast<uintptr_t>(dlr.dli_fbase)) : 0UL,
+             static_cast<unsigned long>(g_sample_sp));
+    return env->NewStringUTF(buf);
+}
+
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
     JNIEnv* env = nullptr;
@@ -644,9 +705,10 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
         {"nativeLoadFgpkSoWithSession", "([BJJ[B[B[B[B)Ljava/lang/String;", reinterpret_cast<void*>(rt_load_fgpk_session)},
         {"nativeDecryptAarEntryWithSession", "([B[B[B[B[B)[B", reinterpret_cast<void*>(rt_decrypt_aar_session)},
         {"nativeDecryptAarEntryToMemfd", "(Ljava/lang/String;[B[B[B[B[B)I", reinterpret_cast<void*>(rt_decrypt_aar_to_memfd)},
-        {"nativeCreateMemfd", "(Ljava/lang/String;[B)I", reinterpret_cast<void*>(rt_create_memfd)}
+        {"nativeCreateMemfd", "(Ljava/lang/String;[B)I", reinterpret_cast<void*>(rt_create_memfd)},
+        {"nativeSampleThread", "(I)Ljava/lang/String;", reinterpret_cast<void*>(rt_sample_thread)}
     };
-    if (env->RegisterNatives(cls, methods, 10) != JNI_OK) {
+    if (env->RegisterNatives(cls, methods, 11) != JNI_OK) {
         return JNI_ERR;
     }
     return JNI_VERSION_1_6;

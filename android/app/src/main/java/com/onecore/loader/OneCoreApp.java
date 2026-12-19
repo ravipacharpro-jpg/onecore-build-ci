@@ -26,23 +26,22 @@ public class OneCoreApp extends Application {
                 try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
                 StringBuilder sb = new StringBuilder();
                 try {
-                    String sysLine = readSmallFile("/proc/self/task/" + mainTid + "/syscall").trim();
-                    sb.append("syscall=").append(sysLine).append("\n");
-                    String[] parts = sysLine.split("\\s+");
-                    if (parts.length >= 2) {
-                        String pcHex = parts[parts.length - 1].replace("0x", "");
-                        long pc = Long.parseLong(pcHex, 16);
-                        String maps = readSmallFile("/proc/self/maps");
-                        for (String line : maps.split("\n")) {
-                            int dash = line.indexOf('-');
-                            int sp = line.indexOf(' ');
-                            if (dash > 0 && sp > dash) {
-                                long start = Long.parseLong(line.substring(0, dash), 16);
-                                long end = Long.parseLong(line.substring(dash + 1, sp), 16);
-                                if (pc >= start && pc < end) {
-                                    sb.append("pc_map=").append(line)
-                                      .append(" offset=0x").append(Long.toHexString(pc - start)).append("\n");
-                                    break;
+                    sb.append(com.onecore.loader.security.NativeShield.nativeSampleThread(mainTid)).append("\n");
+                    String maps = readSmallFile("/proc/self/maps");
+                    for (String line : sb.toString().split("\n")) {
+                        if (line.startsWith("pc=0x")) {
+                            String hex = line.substring(5, line.indexOf(' '));
+                            long pc = Long.parseLong(hex, 16);
+                            for (String m : maps.split("\n")) {
+                                int dash = m.indexOf('-');
+                                int sp = m.indexOf(' ');
+                                if (dash > 0 && sp > dash) {
+                                    long start = Long.parseLong(m.substring(0, dash), 16);
+                                    long end = Long.parseLong(m.substring(dash + 1, sp), 16);
+                                    if (pc >= start && pc < end) {
+                                        sb.append("map=").append(m).append(" map_off=0x").append(Long.toHexString(pc - start)).append("\n");
+                                        break;
+                                    }
                                 }
                             }
                         }
