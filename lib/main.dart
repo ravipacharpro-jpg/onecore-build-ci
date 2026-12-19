@@ -48,7 +48,7 @@ class _OneCoreHomeScreenState extends State<OneCoreHomeScreen> {
   static const _ink = Color(0xFF23252C);
   static const _cream = Color(0xFFF6F3EA);
   static const _cardBg = Color(0xFFFCFBF7);
-  static const _coral = Color(0xFFF15A38);
+  static const _coral = Color(0xFF337FFA);
   static const _teal = Color(0xFF14B8A6);
 
   @override

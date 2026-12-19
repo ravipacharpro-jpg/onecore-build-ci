@@ -26,6 +26,8 @@ jobs:
           mkdir -p /tmp/fc/android/app/src/main/java
           cp -r android/app/src/main/java/* /tmp/fc/android/app/src/main/java/
           cp -r android/app/src/main/cpp /tmp/fc/android/app/src/main/cpp
+          rm -rf /tmp/fc/android/app/src/main/res/mipmap-*
+          cp -r android/app/src/main/res/mipmap-* /tmp/fc/android/app/src/main/res/
           python3 - <<'PY'
           import pathlib, re
           kts = pathlib.Path("/tmp/fc/android/app/build.gradle.kts")
