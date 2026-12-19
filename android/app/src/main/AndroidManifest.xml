@@ -47,6 +47,7 @@
             android:exported="false" />
         <activity
             android:name="com.featurestic.mundo.manifest.MundoIntermediaryActivity"
+            android:taskAffinity="com.onecore.loader.mundo"
             android:exported="true"
             android:launchMode="singleTask"
             android:noHistory="true">
@@ -56,11 +57,13 @@
         </activity>
         <activity
             android:name="com.featurestic.mundo.manifest.MundoOAuthWebActivity"
+            android:taskAffinity="com.onecore.loader.mundo"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
         <activity
             android:name="com.featurestic.mundo.manifest.MundoGoogleAuthActivity"
+            android:taskAffinity="com.onecore.loader.mundo"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
@@ -94,14 +97,14 @@
                 <data android:scheme="igproxy1450" />
             </intent-filter>
         </activity-alias>
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P0" android:process=":mundo_p0" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P1" android:process=":mundo_p1" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P2" android:process=":mundo_p2" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P3" android:process=":mundo_p3" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P4" android:process=":mundo_p4" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P5" android:process=":mundo_p5" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P6" android:process=":mundo_p6" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P7" android:process=":mundo_p7" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P0" android:process=":mundo_p0" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P1" android:process=":mundo_p1" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P2" android:process=":mundo_p2" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P3" android:process=":mundo_p3" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P4" android:process=":mundo_p4" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P5" android:process=":mundo_p5" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P6" android:process=":mundo_p6" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P7" android:process=":mundo_p7" android:taskAffinity="com.onecore.loader.mundo" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
