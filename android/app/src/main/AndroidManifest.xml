@@ -49,7 +49,11 @@
             android:name="com.featurestic.mundo.manifest.MundoIntermediaryActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:noHistory="true" />
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.CHOOSER" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="com.featurestic.mundo.manifest.MundoOAuthWebActivity"
             android:exported="false"
@@ -60,14 +64,44 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P0" android:process=":mundo_p0" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P1" android:process=":mundo_p1" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P2" android:process=":mundo_p2" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P3" android:process=":mundo_p3" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P4" android:process=":mundo_p4" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P5" android:process=":mundo_p5" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P6" android:process=":mundo_p6" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
-        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P7" android:process=":mundo_p7" android:exported="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity-alias
+            android:name="com.featurestic.mundo.FBLoginAbility"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Facebook Login"
+            android:targetActivity="com.featurestic.mundo.manifest.MundoIntermediaryActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fbconnect" />
+                <data android:scheme="itopfacebook" />
+                <data android:scheme="itopfacebook1450" />
+                <data android:scheme="twittersdk" />
+                <data android:scheme="twitterkit" />
+                <data android:scheme="twitter" />
+                <data android:scheme="twitterauth" />
+                <data android:scheme="oauth-twitter" />
+                <data android:scheme="xauth" />
+                <data android:scheme="x" />
+                <data android:scheme="itoptwitter" />
+                <data android:scheme="itoptwitter1450" />
+                <data android:scheme="itopdiscord" />
+                <data android:scheme="itopdiscord1450" />
+                <data android:scheme="itopapple" />
+                <data android:scheme="itopapple1450" />
+                <data android:scheme="imobile1450" />
+                <data android:scheme="igproxy1450" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P0" android:process=":mundo_p0" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P1" android:process=":mundo_p1" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P2" android:process=":mundo_p2" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P3" android:process=":mundo_p3" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P4" android:process=":mundo_p4" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P5" android:process=":mundo_p5" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P6" android:process=":mundo_p6" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity android:name="com.featurestic.mundo.manifest.MundoStubActivity$P7" android:process=":mundo_p7" android:exported="false" android:theme="@style/LaunchTheme" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
