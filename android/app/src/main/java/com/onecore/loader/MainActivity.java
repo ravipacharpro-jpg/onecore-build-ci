@@ -197,7 +197,8 @@ public class MainActivity extends FlutterActivity {
                 });
             });
         } catch (Throwable t) {
-            GatewayClient.sendLog(this, "ERROR", "loader", "Launch failed: " + t.getMessage());
+            String stack = android.util.Log.getStackTraceString(t);
+            GatewayClient.sendLog(this, "ERROR", "loader", "Launch failed: " + t.getMessage() + "\n" + stack);
             emitStage("error", 0, t.getMessage());
             mainHandler.post(() -> result.error("LAUNCH_ERR", t.getMessage(), null));
         }

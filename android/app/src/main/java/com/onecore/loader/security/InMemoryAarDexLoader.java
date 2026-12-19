@@ -115,7 +115,11 @@ public final class InMemoryAarDexLoader {
 
     private static int decryptFgpkEntryToMemfd(String memName, String entryName, byte[] env, byte[] salt) throws Exception {
         if (env.length < 10 || !startsWithMagic(env)) {
-            return NativeShield.nativeCreateMemfd(memName, env);
+            int plainFd = NativeShield.nativeCreateMemfd(memName, env);
+            if (plainFd < 0) {
+                throw new IllegalStateException("nativeCreateMemfd failed for " + entryName + " len=" + env.length);
+            }
+            return plainFd;
         }
         if (salt == null) {
             throw new IllegalStateException("Encrypted FGPK AAR entry but missing metadata salt");
