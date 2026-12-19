@@ -37,7 +37,7 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterActivity {
     private static final String CHANNEL = "com.onecore.loader/shield";
     private static final String PROGRESS_CHANNEL = "com.onecore.loader/progress";
-    private static final String TELEGRAM_URL = "https://t.me/FeaturesticLeaks";
+    private static final String TELEGRAM_URL = "https://t.me/DEVEL_TEAMDARK";
 
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
