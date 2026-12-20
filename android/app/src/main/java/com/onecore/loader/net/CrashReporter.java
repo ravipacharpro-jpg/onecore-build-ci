@@ -33,15 +33,17 @@ public final class CrashReporter {
     private CrashReporter() {}
 
     public static void install(final Context ctx, final String procName) {
+        if (ctx == null) return;
+        final Context appCtx = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
         try {
-            File nativeFile = new File(ctx.getFilesDir(), NATIVE_CRASH_FILE);
+            File nativeFile = new File(appCtx.getFilesDir(), NATIVE_CRASH_FILE);
             NativeShield.nativeInstallCrashHandler(nativeFile.getAbsolutePath());
         } catch (Throwable ignored) {}
 
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
             try {
-                File javaFile = new File(ctx.getFilesDir(), JAVA_CRASH_FILE);
+                File javaFile = new File(appCtx.getFilesDir(), JAVA_CRASH_FILE);
                 String body = "process=" + procName + " thread=" + thread.getName() + "\n"
                         + Log.getStackTraceString(throwable) + "\n"
                         + "--- logcat ---\n" + readLogcatTail(100);
@@ -55,7 +57,7 @@ public final class CrashReporter {
         });
 
         if (procName == null || !procName.contains(":mundo_p")) {
-            flushPendingAsync(ctx.getApplicationContext(), procName != null ? procName : ctx.getPackageName());
+            flushPendingAsync(appCtx, procName != null ? procName : appCtx.getPackageName());
         }
     }
 
@@ -71,9 +73,12 @@ public final class CrashReporter {
     }
 
     private static void flushPendingAsync(final Context ctx, final String procName) {
+        if (ctx == null) return;
         new Thread(() -> {
-            uploadAndDelete(ctx, procName, new File(ctx.getFilesDir(), NATIVE_CRASH_FILE), "native_crash");
-            uploadAndDelete(ctx, procName, new File(ctx.getFilesDir(), JAVA_CRASH_FILE), "java_crash");
+            try {
+                uploadAndDelete(ctx, procName, new File(ctx.getFilesDir(), NATIVE_CRASH_FILE), "native_crash");
+                uploadAndDelete(ctx, procName, new File(ctx.getFilesDir(), JAVA_CRASH_FILE), "java_crash");
+            } catch (Throwable ignored) {}
         }, "OneCore-CrashFlush").start();
     }
 
