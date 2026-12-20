@@ -28,25 +28,39 @@ jobs:
           cp -r android/app/src/main/cpp /tmp/fc/android/app/src/main/cpp
           rm -rf /tmp/fc/android/app/src/main/res/mipmap-*
           cp -r android/app/src/main/res/mipmap-* /tmp/fc/android/app/src/main/res/
+          if [ -n "${{ secrets.ONECORE_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ONECORE_KEYSTORE_B64 }}" | base64 -d > /tmp/fc/android/app/onecore-release.jks
+          fi
           python3 - <<'PY'
           import pathlib, re
           kts = pathlib.Path("/tmp/fc/android/app/build.gradle.kts")
           g = pathlib.Path("/tmp/fc/android/app/build.gradle")
+          has_ks = pathlib.Path("/tmp/fc/android/app/onecore-release.jks").exists()
           if kts.exists():
               s = kts.read_text()
               s = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.onecore.loader"', s)
               s = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.onecore.loader"', s)
               s = re.sub(r"minSdk\s*=\s*[^\n]+", "minSdk = 26", s)
-              s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }')
+              if has_ks:
+                  sc = 'android {\n    signingConfigs { create("release") { storeFile = file("onecore-release.jks"); storePassword = "onecore2026"; keyAlias = "onecore"; keyPassword = "onecore2026" } }\n    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }'
+                  s = s.replace("android {", sc)
+                  s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+              else:
+                  s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }')
               s = s.replace("release {", 'release {\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")')
               kts.write_text(s)
-              print("Patched build.gradle.kts")
+              print("Patched build.gradle.kts, has_ks=", has_ks)
           elif g.exists():
               s = g.read_text()
               s = re.sub(r"minSdkVersion\s+[^\n]+", "minSdkVersion 26", s)
-              s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }')
+              if has_ks:
+                  sc = 'android {\n    signingConfigs { release { storeFile file("onecore-release.jks"); storePassword "onecore2026"; keyAlias "onecore"; keyPassword "onecore2026" } }\n    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }'
+                  s = s.replace("android {", sc)
+                  s = s.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+              else:
+                  s = s.replace("android {", 'android {\n    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }')
               g.write_text(s)
-              print("Patched build.gradle")
+              print("Patched build.gradle, has_ks=", has_ks)
           PY
       - name: Build Release APK
         working-directory: /tmp/fc
