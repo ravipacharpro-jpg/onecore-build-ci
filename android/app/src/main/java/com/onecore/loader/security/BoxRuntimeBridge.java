@@ -161,6 +161,7 @@ public final class BoxRuntimeBridge {
                 com.onecore.loader.net.GatewayClient.sendLog(base, "INFO", "so", "Plugin .so loaded in :mundo_p4 (ready=" + ready + ")");
             } catch (Throwable t) {
                 com.onecore.loader.net.GatewayClient.sendLog(base, "ERROR", "so", "Plugin .so load failed in :mundo_p4: " + t.getMessage());
+                com.onecore.loader.net.CrashReporter.reportError(base, "so_load_failed", String.valueOf(t.getMessage()));
             }
         }, "OneCore-PluginLoader").start();
     }

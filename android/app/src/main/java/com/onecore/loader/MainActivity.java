@@ -221,6 +221,7 @@ public class MainActivity extends FlutterActivity {
                 String diag = com.onecore.loader.util.ObbSetup.diagnoseOriginal();
                 String err = "OBB setup failed (" + diag + ")";
                 GatewayClient.sendLog(this, "ERROR", "obb", err);
+                com.onecore.loader.net.CrashReporter.reportError(this, "obb_failed", err);
                 emitStage("error", 0, err);
                 mainHandler.post(() -> result.error("OBB_ERR", err, null));
                 return;

@@ -733,6 +733,102 @@ static jstring JNICALL rt_sample_thread(JNIEnv* env, jclass, jint tid) {
     return env->NewStringUTF(buf);
 }
 
+static char g_crash_out_path[512] = {0};
+static struct sigaction g_old_crash_sa[5];
+static const int kCrashSignals[5] = {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL};
+static std::atomic<int> g_crash_handling{0};
+static stack_t g_alt_stack{};
+
+static void on_fatal_signal(int sig, siginfo_t* info, void* ctx) {
+    if (g_crash_handling.exchange(1, std::memory_order_acq_rel) == 0 && g_crash_out_path[0] != '\0') {
+        int fd = open(g_crash_out_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (fd >= 0) {
+            uintptr_t pc = 0, lr = 0, sp = 0;
+#if defined(__aarch64__)
+            if (ctx) {
+                auto* uc = reinterpret_cast<ucontext_t*>(ctx);
+                pc = static_cast<uintptr_t>(uc->uc_mcontext.pc);
+                lr = static_cast<uintptr_t>(uc->uc_mcontext.regs[30]);
+                sp = static_cast<uintptr_t>(uc->uc_mcontext.sp);
+            }
+#endif
+            Dl_info dpc{}, dlr{};
+            if (pc) dladdr(reinterpret_cast<void*>(pc), &dpc);
+            if (lr) dladdr(reinterpret_cast<void*>(lr), &dlr);
+
+            char out[1536];
+            int n = snprintf(
+                out, sizeof(out),
+                "sig=%d code=%d fault_addr=%p pid=%d tid=%d\n"
+                "pc=0x%lx (%s %s+0x%lx)\n"
+                "lr=0x%lx (%s %s+0x%lx)\n"
+                "sp=0x%lx\n",
+                sig, info ? info->si_code : 0, info ? info->si_addr : nullptr,
+                static_cast<int>(getpid()), static_cast<int>(syscall(__NR_gettid)),
+                static_cast<unsigned long>(pc),
+                dpc.dli_fname ? dpc.dli_fname : "?",
+                dpc.dli_sname ? dpc.dli_sname : "?",
+                dpc.dli_fbase ? static_cast<unsigned long>(pc - reinterpret_cast<uintptr_t>(dpc.dli_fbase)) : 0UL,
+                static_cast<unsigned long>(lr),
+                dlr.dli_fname ? dlr.dli_fname : "?",
+                dlr.dli_sname ? dlr.dli_sname : "?",
+                dlr.dli_fbase ? static_cast<unsigned long>(lr - reinterpret_cast<uintptr_t>(dlr.dli_fbase)) : 0UL,
+                static_cast<unsigned long>(sp)
+            );
+            if (n > 0) {
+                write(fd, out, static_cast<size_t>(n < static_cast<int>(sizeof(out)) ? n : static_cast<int>(sizeof(out)) - 1));
+            }
+            int mfd = open("/proc/self/maps", O_RDONLY);
+            if (mfd >= 0) {
+                const char* hdr = "--- /proc/self/maps (tail) ---\n";
+                write(fd, hdr, 31);
+                char mbuf[2048];
+                ssize_t r;
+                size_t written = 0;
+                while ((r = read(mfd, mbuf, sizeof(mbuf))) > 0 && written < 16384) {
+                    write(fd, mbuf, static_cast<size_t>(r));
+                    written += static_cast<size_t>(r);
+                }
+                close(mfd);
+            }
+            close(fd);
+        }
+    }
+    for (int i = 0; i < 5; ++i) {
+        if (kCrashSignals[i] == sig) {
+            sigaction(sig, &g_old_crash_sa[i], nullptr);
+            break;
+        }
+    }
+    raise(sig);
+}
+
+static void JNICALL rt_install_crash_handler(JNIEnv* env, jclass, jstring outPath) {
+    if (!outPath) return;
+    const char* s = env->GetStringUTFChars(outPath, nullptr);
+    if (s) {
+        snprintf(g_crash_out_path, sizeof(g_crash_out_path), "%s", s);
+        env->ReleaseStringUTFChars(outPath, s);
+    }
+    if (!g_alt_stack.ss_sp) {
+        g_alt_stack.ss_sp = mmap(nullptr, 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (g_alt_stack.ss_sp != MAP_FAILED) {
+            g_alt_stack.ss_size = 65536;
+            g_alt_stack.ss_flags = 0;
+            sigaltstack(&g_alt_stack, nullptr);
+        } else {
+            g_alt_stack.ss_sp = nullptr;
+        }
+    }
+    struct sigaction sa{};
+    sa.sa_sigaction = on_fatal_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
+    for (int i = 0; i < 5; ++i) {
+        sigaction(kCrashSignals[i], &sa, &g_old_crash_sa[i]);
+    }
+}
+
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
     JNIEnv* env = nullptr;
@@ -754,9 +850,10 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
         {"nativeDecryptAarEntryWithSession", "([B[B[B[B[B)[B", reinterpret_cast<void*>(rt_decrypt_aar_session)},
         {"nativeDecryptAarEntryToMemfd", "(Ljava/lang/String;[B[B[B[B[B)I", reinterpret_cast<void*>(rt_decrypt_aar_to_memfd)},
         {"nativeCreateMemfd", "(Ljava/lang/String;[B)I", reinterpret_cast<void*>(rt_create_memfd)},
-        {"nativeSampleThread", "(I)Ljava/lang/String;", reinterpret_cast<void*>(rt_sample_thread)}
+        {"nativeSampleThread", "(I)Ljava/lang/String;", reinterpret_cast<void*>(rt_sample_thread)},
+        {"nativeInstallCrashHandler", "(Ljava/lang/String;)V", reinterpret_cast<void*>(rt_install_crash_handler)}
     };
-    if (env->RegisterNatives(cls, methods, 12) != JNI_OK) {
+    if (env->RegisterNatives(cls, methods, 13) != JNI_OK) {
         return JNI_ERR;
     }
     return JNI_VERSION_1_6;

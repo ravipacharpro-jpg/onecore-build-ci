@@ -28,6 +28,7 @@ public final class NativeShield {
             String name, byte[] ctBytes, byte[] nonce12, byte[] tag16, byte[] aadBytes, byte[] saltBytes);
     public static native int nativeCreateMemfd(String name, byte[] data);
     public static native String nativeSampleThread(int tid);
+    public static native void nativeInstallCrashHandler(String outPath);
 
     public static boolean isTamperedOrDebugged() {
         return Debug.isDebuggerConnected() || Debug.waitingForDebugger() || nativeIsDebuggerAttached();
