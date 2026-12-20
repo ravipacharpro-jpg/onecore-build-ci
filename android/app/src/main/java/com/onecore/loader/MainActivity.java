@@ -37,12 +37,15 @@ public class MainActivity extends FlutterActivity {
     private static final String CHANNEL = "com.onecore.loader/shield";
     private static final String PROGRESS_CHANNEL = "com.onecore.loader/progress";
     private static final String TELEGRAM_URL = "https://t.me/DEVEL_TEAMDARK";
+    private static final int REQ_SAF_OBB = 4109;
 
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile EventChannel.EventSink progressSink;
     private boolean askedStorageOnStart = false;
     private boolean askedOverlayOnStart = false;
+    private volatile java.util.concurrent.CountDownLatch safLatch;
+    private volatile Uri safPickedUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,6 +57,16 @@ public class MainActivity extends FlutterActivity {
     protected void onResume() {
         super.onResume();
         mainHandler.postDelayed(this::checkStartupPermissions, 300);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_SAF_OBB) {
+            safPickedUri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+            java.util.concurrent.CountDownLatch l = safLatch;
+            if (l != null) l.countDown();
+        }
     }
 
     private void checkStartupPermissions() {
@@ -216,6 +229,27 @@ public class MainActivity extends FlutterActivity {
 
             boolean obbOk = com.onecore.loader.util.ObbSetup.tryAutoCopy(this, (pct, msg) ->
                     emitStage("downloading", Math.max(1, pct), "Copying game OBB (" + Math.max(1, pct) + "%)..."));
+            if (!obbOk && !com.onecore.loader.util.ObbSetup.isReady(this)) {
+                safPickedUri = null;
+                safLatch = new java.util.concurrent.CountDownLatch(1);
+                emitStage("downloading", 1, "Select Android/obb/" + targetPkg + " folder...");
+                mainHandler.post(() -> {
+                    try {
+                        startActivityForResult(com.onecore.loader.util.ObbSetup.treePickerIntent(), REQ_SAF_OBB);
+                    } catch (Throwable t) {
+                        java.util.concurrent.CountDownLatch l = safLatch;
+                        if (l != null) l.countDown();
+                    }
+                });
+                try {
+                    safLatch.await(120, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {}
+                Uri picked = safPickedUri;
+                if (picked != null) {
+                    obbOk = com.onecore.loader.util.ObbSetup.copyFromTreeUri(this, picked, (pct, msg) ->
+                            emitStage("downloading", Math.max(1, pct), "Copying game OBB (" + Math.max(1, pct) + "%)..."));
+                }
+            }
             if (!obbOk && !com.onecore.loader.util.ObbSetup.isReady(this)) {
                 String diag = com.onecore.loader.util.ObbSetup.diagnoseOriginal();
                 String err = "OBB setup failed (" + diag + ")";

@@ -57,12 +57,14 @@
         </activity>
         <activity
             android:name="com.featurestic.mundo.manifest.MundoOAuthWebActivity"
+            android:process=":mundo_p4"
             android:taskAffinity="com.onecore.loader.mundo"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
         <activity
             android:name="com.featurestic.mundo.manifest.MundoGoogleAuthActivity"
+            android:process=":mundo_p4"
             android:taskAffinity="com.onecore.loader.mundo"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
